@@ -7,7 +7,7 @@ resource "aws_ecs_task_definition" "inventory_app" {
   container_definitions = jsonencode([
     {
       name      = "inventory-app"
-      image     = "${var.dockerhub_username}/inventory-app:latest"
+      image     = var.inventory_image
       essential = true
       cpu       = 600
       memory    = 600
@@ -49,7 +49,7 @@ resource "aws_ecs_task_definition" "inventory_app" {
       secrets = [
         {
           name      = "INVENTORY_DB_PASSWORD"
-          valueFrom = var.inventory_db_password
+          valueFrom = var.inventory_db_password_arn
         }
       ]
     }

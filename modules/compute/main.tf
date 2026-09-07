@@ -44,7 +44,11 @@ resource "aws_launch_template" "ecs_host" {
 
   tag_specifications {
     resource_type = "instance"
-    tags          = { Name = "${var.project_name}-ecs-host" }
+    tags = {
+      Name        = "${var.project_name}-ecs-host"
+      Project     = var.project
+      Environment = var.environment
+    }
   }
 }
 
@@ -58,6 +62,18 @@ resource "aws_autoscaling_group" "ecs" {
   launch_template {
     id      = aws_launch_template.ecs_host.id
     version = "$Latest"
+  }
+
+  tag {
+    key                 = "Project"
+    value               = var.project
+    propagate_at_launch = true
+  }
+
+  tag {
+    key                 = "Environment"
+    value               = var.environment
+    propagate_at_launch = true
   }
 
   tag {

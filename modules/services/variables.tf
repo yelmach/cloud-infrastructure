@@ -26,15 +26,24 @@ variable "ecs_cluster_id" {
   type        = string
 }
 
-variable "dockerhub_username" {
-  description = "Docker Hub username for container images"
+variable "api_gateway_image" {
+  description = "Full container image reference (tag or digest) for API gateway"
+  type        = string
+}
+
+variable "inventory_image" {
+  description = "Full container image reference (tag or digest) for inventory"
+  type        = string
+}
+
+variable "billing_image" {
+  description = "Full container image reference (tag or digest) for billing"
   type        = string
 }
 
 variable "dns_namespace_name" {
   description = "Private DNS namespace name for Service Discovery"
   type        = string
-  default     = "cloud-design.local"
 }
 
 variable "inventory_db_name" {
@@ -49,11 +58,9 @@ variable "inventory_db_user" {
   default     = "inventory_user"
 }
 
-variable "inventory_db_password" {
-  description = "Database password for the inventory service"
+variable "inventory_db_password_arn" {
+  description = "ARN of the SSM SecureString parameter for inventory_db"
   type        = string
-  default     = "password"
-  sensitive   = true
 }
 
 variable "billing_db_name" {
@@ -68,11 +75,9 @@ variable "billing_db_user" {
   default     = "billing_user"
 }
 
-variable "billing_db_password" {
-  description = "Database password for the billing service"
+variable "billing_db_password_arn" {
+  description = "ARN of the SSM SecureString parameter for billing_db"
   type        = string
-  default     = "password"
-  sensitive   = true
 }
 
 variable "rabbitmq_user" {
@@ -81,11 +86,9 @@ variable "rabbitmq_user" {
   default     = "rabbit_user"
 }
 
-variable "rabbitmq_password" {
-  description = "Default password for RabbitMQ"
+variable "rabbitmq_password_arn" {
+  description = "ARN of the SSM SecureString parameter for rabbitmq"
   type        = string
-  default     = "password"
-  sensitive   = true
 }
 
 variable "rabbitmq_queue" {

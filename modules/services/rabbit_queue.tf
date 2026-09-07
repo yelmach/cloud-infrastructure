@@ -48,7 +48,7 @@ resource "aws_ecs_task_definition" "rabbit_queue" {
       secrets = [
         {
           name      = "RABBITMQ_DEFAULT_PASS"
-          valueFrom = var.rabbitmq_password
+          valueFrom = var.rabbitmq_password_arn
         }
       ]
     }

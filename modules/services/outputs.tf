@@ -58,3 +58,12 @@ output "api_gateway_url" {
   description = "Public invocation URL for the API Gateway"
   value       = aws_apigatewayv2_stage.default.invoke_url
 }
+
+output "application_service_names" {
+  description = "ECS service names keyed by application"
+  value = {
+    api_gateway = aws_ecs_service.api_gateway_app.name
+    inventory   = aws_ecs_service.inventory_app.name
+    billing     = aws_ecs_service.billing_app.name
+  }
+}

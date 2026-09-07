@@ -7,7 +7,7 @@ resource "aws_ecs_task_definition" "api_gateway_app" {
   container_definitions = jsonencode([
     {
       name      = "api-gateway-app"
-      image     = "${var.dockerhub_username}/api-gateway-app:latest"
+      image     = var.api_gateway_image
       essential = true
       cpu       = 600
       memory    = 600
@@ -50,7 +50,7 @@ resource "aws_ecs_task_definition" "api_gateway_app" {
       secrets = [
         {
           name      = "RABBITMQ_DEFAULT_PASS"
-          valueFrom = var.rabbitmq_password
+          valueFrom = var.rabbitmq_password_arn
         }
       ]
     }

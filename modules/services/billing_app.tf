@@ -8,7 +8,7 @@ resource "aws_ecs_task_definition" "billing_app" {
   container_definitions = jsonencode([
     {
       name      = "billing-app"
-      image     = "${var.dockerhub_username}/billing-app:latest"
+      image     = var.billing_image
       essential = true
       cpu       = 600
       memory    = 600
@@ -54,11 +54,11 @@ resource "aws_ecs_task_definition" "billing_app" {
       secrets = [
         {
           name      = "RABBITMQ_DEFAULT_PASS"
-          valueFrom = var.rabbitmq_password
+          valueFrom = var.rabbitmq_password_arn
         },
         {
           name      = "BILLING_DB_PASSWORD"
-          valueFrom = var.billing_db_password
+          valueFrom = var.billing_db_password_arn
         }
       ]
     }

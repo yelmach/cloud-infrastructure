@@ -29,12 +29,15 @@ data "aws_iam_policy_document" "ecs_ssm_read_policy" {
 
     actions = [
       "ssm:GetParameters",
-      "ssm:GetParameter",
-      "ssm:GetParametersByPath"
+      "ssm:GetParameter"
     ]
 
-    # Restrict access strictly to your app's namespace (Least Privilege)
-    resources = ["arn:aws:ssm:*:*:parameter/app/*"]
+    # Read only this environment's three parameters.
+    resources = [
+      aws_ssm_parameter.billing_db_password.arn,
+      aws_ssm_parameter.inventory_db_password.arn,
+      aws_ssm_parameter.rabbitmq_password.arn
+    ]
   }
 }
 #Allows ECS agent to retrieve parameters from SSM Parameter Store

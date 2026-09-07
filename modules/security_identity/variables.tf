@@ -20,15 +20,23 @@ variable "private_subnet_ids" {
 
 variable "billing_db_password" {
   description = "billing_db_password"
-  type = string
+  type        = string
+  sensitive   = true
 }
 
 variable "inventory_db_password" {
   description = "inventory_db_password"
-  type = string
+  type        = string
+  sensitive   = true
 }
 
 variable "rabbitmq_password" {
   description = "rabbitmq_password"
-  type = string
+  type        = string
+  sensitive   = true
+}
+
+variable "secret_path_prefix" {
+  description = "Environment-specific SSM parameter path, without trailing slash"
+  type        = string
 }

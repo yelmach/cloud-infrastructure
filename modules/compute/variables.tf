@@ -17,3 +17,13 @@ variable "vpc_cidr" {
   description = "vpc cidr"
   type        = string
 }
+
+variable "project" {
+  description = "Project tag shared across environments"
+  type        = string
+}
+
+variable "environment" {
+  description = "Environment tag for EC2 instances"
+  type        = string
+}

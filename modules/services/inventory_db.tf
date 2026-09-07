@@ -64,7 +64,7 @@ resource "aws_ecs_task_definition" "inventory_db" {
       secrets = [
         {
           name      = "POSTGRES_PASSWORD"
-          valueFrom = var.inventory_db_password
+          valueFrom = var.inventory_db_password_arn
         }
       ]
     }
