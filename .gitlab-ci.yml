@@ -1,0 +1,139 @@
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"'
+    - when: never
+
+stages:
+  - init
+  - validate
+  - plan
+  - apply_staging
+  - approval
+  - apply_production
+
+default:
+  image:
+    name: hashicorp/terraform:1.15.8
+    entrypoint: [""]
+  before_script:
+    - terraform version
+
+variables:
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+
+.validation_rules:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"'
+    - when: never
+
+.deployment_rules:
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"'
+    - when: never
+
+init_backends:
+  stage: init
+  extends: .deployment_rules
+  script:
+    - test -n "$AWS_ACCESS_KEY_ID"
+    - test -n "$AWS_SECRET_ACCESS_KEY"
+    - test -n "$AWS_DEFAULT_REGION"
+    - terraform -chdir=environments/staging init -input=false -lockfile=readonly
+    - terraform -chdir=environments/production init -input=false -lockfile=readonly
+
+format:
+  stage: validate
+  extends: .validation_rules
+  script:
+    - terraform fmt -check -recursive -diff
+
+validate_staging:
+  stage: validate
+  extends: .validation_rules
+  script:
+    - terraform -chdir=environments/staging init -backend=false -input=false -lockfile=readonly
+    - terraform -chdir=environments/staging validate
+
+validate_production:
+  stage: validate
+  extends: .validation_rules
+  script:
+    - terraform -chdir=environments/production init -backend=false -input=false -lockfile=readonly
+    - terraform -chdir=environments/production validate
+
+plan_staging:
+  stage: plan
+  extends: .deployment_rules
+  script:
+    - test -f "$STAGING_TFVARS"
+    - terraform -chdir=environments/staging init -input=false -lockfile=readonly
+    - terraform -chdir=environments/staging plan -input=false -lock-timeout=5m -var-file="$STAGING_TFVARS" -out=staging.tfplan
+    - terraform -chdir=environments/staging show -no-color staging.tfplan > environments/staging/staging-plan.txt
+  artifacts:
+    name: "staging-plan-$CI_COMMIT_SHORT_SHA"
+    access: developer
+    expire_in: 3 days
+    paths:
+      - environments/staging/staging.tfplan
+      - environments/staging/staging-plan.txt
+
+plan_production:
+  stage: plan
+  extends: .deployment_rules
+  script:
+    - test -f "$PRODUCTION_TFVARS"
+    - terraform -chdir=environments/production init -input=false -lockfile=readonly
+    - terraform -chdir=environments/production plan -input=false -lock-timeout=5m -var-file="$PRODUCTION_TFVARS" -out=production.tfplan
+    - terraform -chdir=environments/production show -no-color production.tfplan > environments/production/production-plan.txt
+  artifacts:
+    name: "production-plan-$CI_COMMIT_SHORT_SHA"
+    access: developer
+    expire_in: 3 days
+    paths:
+      - environments/production/production.tfplan
+      - environments/production/production-plan.txt
+
+apply_staging:
+  stage: apply_staging
+  extends: .deployment_rules
+  needs:
+    - job: plan_staging
+      artifacts: true
+    - job: plan_production
+      artifacts: false
+  resource_group: staging
+  environment:
+    name: staging
+  script:
+    - terraform -chdir=environments/staging init -input=false -lockfile=readonly
+    - terraform -chdir=environments/staging apply -input=false -lock-timeout=5m staging.tfplan
+
+approve_production:
+  stage: approval
+  extends: .deployment_rules
+  needs:
+    - job: apply_staging
+  environment:
+    name: production
+    action: prepare
+  when: manual
+  allow_failure: false
+  script:
+    - echo "Production deployment approved for commit $CI_COMMIT_SHA"
+
+apply_production:
+  stage: apply_production
+  extends: .deployment_rules
+  needs:
+    - job: plan_production
+      artifacts: true
+    - job: approve_production
+  resource_group: production
+  environment:
+    name: production
+  script:
+    - terraform -chdir=environments/production init -input=false -lockfile=readonly
+    - terraform -chdir=environments/production apply -input=false -lock-timeout=5m production.tfplan

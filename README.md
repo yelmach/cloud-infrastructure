@@ -39,7 +39,7 @@ Internal database, container, and queue names remain local to their deployment.
 
 ## Prerequisites and state bucket
 
-- Terraform `>= 1.15.8`. Use the same CLI version locally and in the future pipeline.
+- Terraform `>= 1.15.8`. The pipeline pins Terraform `1.15.8` for repeatable jobs.
 - AWS provider `~> 6.0`, currently locked to `6.61.0` in both environment directories.
   Commit both lock files and update them together when intentionally upgrading.
 - AWS credentials for the target account, supplied through an AWS profile or the
@@ -99,8 +99,8 @@ They initially use the existing `yelmach/<service>:latest` references for compat
 Before release promotion, replace `latest` with published version tags or digests.
 Test the selected image in staging, then set production to the exact same reference.
 A mutable `latest` tag does not guarantee the same image will run in both environments.
-Never replace password placeholders inside the committed example files. Future GitLab
-jobs should inject protected CI/CD variables or generate an ignored variable file.
+Never replace password placeholders inside the committed example files. The GitLab
+pipeline receives complete configuration through protected file-type CI/CD variables.
 
 Passwords are required and marked sensitive. Terraform stores them in SSM SecureString
 parameters ending in `/billing_db/password`, `/inventory_db/password`, and
@@ -126,6 +126,60 @@ bash -n aws_init.sh
 These checks do not contact the AWS backend or create resources. Initialization may
 download providers. Validation checks Terraform configuration, not AWS permissions,
 quotas, image availability, or application health.
+
+## GitLab infrastructure pipeline
+
+The committed `.gitlab-ci.yml` implements this promotion flow:
+
+```text
+Init -> Validate -> Plan -> Apply staging -> Approval -> Apply production
+```
+
+Merge request pipelines run only `format`, `validate_staging`, and
+`validate_production`. They do not receive AWS credentials and cannot plan or apply.
+On the protected default branch, the pipeline initializes both remote backends,
+validates the configuration, and creates separate staging and production plans.
+Staging applies automatically from its saved plan. Production waits for the blocking
+`approve_production` job and then applies the production plan created by the same
+pipeline; it never creates a replacement plan during apply.
+
+Configure the following variables under **Settings > CI/CD > Variables** in the
+infrastructure GitLab project:
+
+| Variable | GitLab type | Required settings |
+| --- | --- | --- |
+| `AWS_ACCESS_KEY_ID` | Variable | Protected and masked/hidden |
+| `AWS_SECRET_ACCESS_KEY` | Variable | Protected and masked/hidden |
+| `AWS_SESSION_TOKEN` | Variable | Optional; protected and masked/hidden |
+| `AWS_DEFAULT_REGION` | Variable | Protected; set to `eu-west-2` |
+| `STAGING_TFVARS` | File | Protected; complete staging variable file |
+| `PRODUCTION_TFVARS` | File | Protected; complete production variable file |
+
+Build each file variable from the matching `terraform.tfvars.example`, replace all
+password placeholders, and use published immutable application image tags or digests.
+Use different passwords for the two environments. File variables are temporary files
+inside their jobs; their contents are not committed or printed by the pipeline.
+
+Plan jobs publish the binary plan and a readable `*-plan.txt` under the job's
+**Artifacts** section. Artifacts are restricted to Developer access or higher and
+expire after 3 days. Review the production text plan before approving it. If its
+artifact expires, rerun the default-branch pipeline to generate and review a fresh
+plan.
+
+Protect the default branch and the `production` GitLab environment. Allow only the
+designated Maintainers or stakeholders to run the production approval job. Staging
+and production apply jobs use separate resource groups, while Terraform's S3 lock
+files protect the state from concurrent writes.
+
+Protected environments require a GitLab Premium or Ultimate license. On GitLab
+CE/Free, the approval job remains blocking, but environment-specific approver access
+is unavailable; restrict default-branch merge permission and project membership to
+the intended approvers instead.
+
+Terraform handles deletions through the normal pipeline: remove the resource from
+configuration, review the delete action in both saved plans, merge the change, and
+let it promote through staging and the production approval. The pipeline deliberately
+does not provide a full-environment destroy job.
 
 ## Plan and deploy one environment
 
@@ -163,10 +217,8 @@ terraform -chdir=environments/production apply deploy.tfplan
 terraform -chdir=environments/production output
 ```
 
-Saved plans belong to their environment and should not be copied between roots.
-The future infrastructure pipeline will run Init → Validate → Plan → Apply to
-Staging → Approval → Apply to Production, using separate saved plans and credentials
-for the jobs as appropriate. The manual gate and pipeline jobs are not implemented yet.
+Saved plans belong to their environment and should not be copied between roots. The
+GitLab pipeline enforces the same sequence and applies only its saved plan artifacts.
 
 All previous output names remain available. New outputs identify the environment,
 region, ECS cluster, and application service names:
