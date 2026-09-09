@@ -95,12 +95,12 @@ The image settings are:
 - `inventory_image`
 - `billing_image`
 
-They initially use the existing `yelmach/<service>:latest` references for compatibility.
-Before release promotion, replace `latest` with published version tags or digests.
-Test the selected image in staging, then set production to the exact same reference.
-A mutable `latest` tag does not guarantee the same image will run in both environments.
-Never replace password placeholders inside the committed example files. The GitLab
-pipeline receives complete configuration through protected file-type CI/CD variables.
+They initially use the existing `yelmach/<service>:latest` references only to create
+a new service. Replace those bootstrap values with published tags or digests before
+the first deployment. After creation, each application pipeline deploys commit-SHA
+images and owns the service's running task-definition revision. Never replace password
+placeholders inside the committed example files. The GitLab pipeline receives complete
+configuration through protected file-type CI/CD variables.
 
 Passwords are required and marked sensitive. Terraform stores them in SSM SecureString
 parameters ending in `/billing_db/password`, `/inventory_db/password`, and
@@ -181,6 +181,26 @@ configuration, review the delete action in both saved plans, merge the change, a
 let it promote through staging and the production approval. The pipeline deliberately
 does not provide a full-environment destroy job.
 
+## Application deployment ownership
+
+Terraform creates every application task definition and ECS service, including
+environment variables, SSM secret references, logging, networking, health checks,
+and execution roles. The application pipelines then own which revision each service
+runs. The three services therefore ignore drift in `task_definition`; this prevents
+a later infrastructure apply from rolling a service back to an older image.
+
+Each application deployment starts from the latest active task definition in its
+environment, preserves its configuration, changes only the matching container image,
+and registers a new revision. Consequently, a Terraform change to task-definition
+configuration creates a new baseline but does not immediately restart the service.
+The next successful application deployment picks up that baseline and activates it.
+
+Application services use a rolling deployment with 100% minimum and 200% maximum
+healthy capacity. With desired count one, ECS keeps the old task until the new task
+passes its container and load-balancer health checks. The deployment circuit breaker
+automatically rolls back an unhealthy revision, and the application job verifies that
+the requested revision—not a rolled-back revision—is the completed primary deployment.
+
 ## Plan and deploy one environment
 
 After creating and completing staging's local `terraform.tfvars`, initialize its
@@ -256,9 +276,10 @@ on missing state and never falls back to the first AWS resource with a matching 
 Before applying, compare both plans: resource types and capacity should match, while
 resource names, VPC CIDRs, secret paths, DNS, and backend keys should differ. Confirm
 each task definition uses its environment's image, DNS, and parameter references.
-Once a baseline is deployed, changing only staging's image input should update only
-the corresponding staging task definition and ECS service reference; production's
-configuration and state must remain unchanged.
+Once a baseline is deployed, application image changes should go through the
+corresponding application pipeline. Changing a Terraform image input creates a new
+baseline task-definition revision, but intentionally does not change the running ECS
+service revision; production's configuration and state remain unchanged.
 
 After deployment, check distinct API endpoints and Cognito pools, successful API and
 messaging flows, and isolated application data. Verify each execution role's SSM

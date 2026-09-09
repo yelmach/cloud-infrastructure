@@ -62,12 +62,19 @@ resource "aws_ecs_task_definition" "api_gateway_app" {
 }
 
 resource "aws_ecs_service" "api_gateway_app" {
-  name                              = "${var.project_name}-api-gateway-app"
-  cluster                           = var.ecs_cluster_id
-  task_definition                   = aws_ecs_task_definition.api_gateway_app.arn
-  desired_count                     = 1
-  launch_type                       = "EC2"
-  health_check_grace_period_seconds = 60
+  name                               = "${var.project_name}-api-gateway-app"
+  cluster                            = var.ecs_cluster_id
+  task_definition                    = aws_ecs_task_definition.api_gateway_app.arn
+  desired_count                      = 1
+  launch_type                        = "EC2"
+  health_check_grace_period_seconds  = 60
+  deployment_minimum_healthy_percent = 100
+  deployment_maximum_percent         = 200
+
+  deployment_circuit_breaker {
+    enable   = true
+    rollback = true
+  }
 
   network_configuration {
     subnets         = var.private_subnet_ids
@@ -86,5 +93,9 @@ resource "aws_ecs_service" "api_gateway_app" {
 
   tags = {
     Name = "${var.project_name}-api-gateway-app-service"
+  }
+
+  lifecycle {
+    ignore_changes = [task_definition]
   }
 }
