@@ -56,7 +56,7 @@ resource "aws_autoscaling_group" "ecs" {
   name_prefix         = "${var.project_name}-ecs-asg-"
   vpc_zone_identifier = var.private_subnet_ids
   min_size            = 3
-  max_size            = 4
+  max_size            = 3
   desired_capacity    = 3
 
   launch_template {
@@ -92,7 +92,7 @@ resource "aws_ecs_capacity_provider" "ecs" {
     managed_scaling {
       maximum_scaling_step_size = 1
       minimum_scaling_step_size = 1
-      status                    = "ENABLED"
+      status                    = "DISABLED"
       target_capacity           = 90
     }
   }

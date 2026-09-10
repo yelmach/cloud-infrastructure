@@ -131,7 +131,7 @@ Staging applies automatically from its saved plan. Production waits for the bloc
 `approve_production` job and then applies the production plan created by the same
 pipeline; it never creates a replacement plan during apply.
 
-Configure the following variables under **Settings > CI/CD > Variables** in the
+Configure the following variables under **Settings > CI/CD > Variables** in 
 infrastructure GitLab project:
 
 | Variable                | GitLab type | Required settings                            |
