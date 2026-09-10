@@ -1,7 +1,7 @@
 workflow:
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"'
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"'
     - when: never
 
 stages:
@@ -22,16 +22,17 @@ default:
 variables:
   TF_IN_AUTOMATION: "true"
   TF_INPUT: "false"
+  AWS_DEFAULT_REGION: eu-west-2
 
 .validation_rules:
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"'
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"'
     - when: never
 
 .deployment_rules:
   rules:
-    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"'
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"'
     - when: never
 
 init_backends:
@@ -40,7 +41,6 @@ init_backends:
   script:
     - test -n "$AWS_ACCESS_KEY_ID"
     - test -n "$AWS_SECRET_ACCESS_KEY"
-    - test -n "$AWS_DEFAULT_REGION"
     - terraform -chdir=environments/staging init -input=false -lockfile=readonly
     - terraform -chdir=environments/production init -input=false -lockfile=readonly
 
@@ -114,11 +114,6 @@ apply_staging:
 approve_production:
   stage: approval
   extends: .deployment_rules
-  needs:
-    - job: apply_staging
-  environment:
-    name: production
-    action: prepare
   when: manual
   allow_failure: false
   script:

@@ -151,10 +151,10 @@ infrastructure GitLab project:
 | `AWS_ACCESS_KEY_ID` | Variable | Protected and masked/hidden |
 | `AWS_SECRET_ACCESS_KEY` | Variable | Protected and masked/hidden |
 | `AWS_SESSION_TOKEN` | Variable | Optional; protected and masked/hidden |
-| `AWS_DEFAULT_REGION` | Variable | Protected; set to `eu-west-2` |
 | `STAGING_TFVARS` | File | Protected; complete staging variable file |
 | `PRODUCTION_TFVARS` | File | Protected; complete production variable file |
 
+The public AWS region is defined as `eu-west-2` directly in `.gitlab-ci.yml`.
 Build each file variable from the matching `terraform.tfvars.example`, replace all
 password placeholders, and use published immutable application image tags or digests.
 Use different passwords for the two environments. File variables are temporary files
