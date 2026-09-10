@@ -68,9 +68,15 @@ plan_staging:
   stage: plan
   extends: .deployment_rules
   script:
-    - test -f "$STAGING_TFVARS"
+    - test -f environments/staging/terraform.tfvars
+    - test -n "$STAGING_BILLING_DB_PASSWORD"
+    - test -n "$STAGING_INVENTORY_DB_PASSWORD"
+    - test -n "$STAGING_RABBITMQ_PASSWORD"
+    - export TF_VAR_billing_db_password="$STAGING_BILLING_DB_PASSWORD"
+    - export TF_VAR_inventory_db_password="$STAGING_INVENTORY_DB_PASSWORD"
+    - export TF_VAR_rabbitmq_password="$STAGING_RABBITMQ_PASSWORD"
     - terraform -chdir=environments/staging init -input=false -lockfile=readonly
-    - terraform -chdir=environments/staging plan -input=false -lock-timeout=5m -var-file="$STAGING_TFVARS" -out=staging.tfplan
+    - terraform -chdir=environments/staging plan -input=false -lock-timeout=5m -out=staging.tfplan
     - terraform -chdir=environments/staging show -no-color staging.tfplan > environments/staging/staging-plan.txt
   artifacts:
     name: "staging-plan-$CI_COMMIT_SHORT_SHA"
@@ -84,9 +90,15 @@ plan_production:
   stage: plan
   extends: .deployment_rules
   script:
-    - test -f "$PRODUCTION_TFVARS"
+    - test -f environments/production/terraform.tfvars
+    - test -n "$PRODUCTION_BILLING_DB_PASSWORD"
+    - test -n "$PRODUCTION_INVENTORY_DB_PASSWORD"
+    - test -n "$PRODUCTION_RABBITMQ_PASSWORD"
+    - export TF_VAR_billing_db_password="$PRODUCTION_BILLING_DB_PASSWORD"
+    - export TF_VAR_inventory_db_password="$PRODUCTION_INVENTORY_DB_PASSWORD"
+    - export TF_VAR_rabbitmq_password="$PRODUCTION_RABBITMQ_PASSWORD"
     - terraform -chdir=environments/production init -input=false -lockfile=readonly
-    - terraform -chdir=environments/production plan -input=false -lock-timeout=5m -var-file="$PRODUCTION_TFVARS" -out=production.tfplan
+    - terraform -chdir=environments/production plan -input=false -lock-timeout=5m -out=production.tfplan
     - terraform -chdir=environments/production show -no-color production.tfplan > environments/production/production-plan.txt
   artifacts:
     name: "production-plan-$CI_COMMIT_SHORT_SHA"

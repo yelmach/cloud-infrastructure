@@ -73,21 +73,12 @@ See the [Terraform S3 backend documentation](https://developer.hashicorp.com/ter
 
 ## Configuration and secrets
 
-Each environment commits a complete `terraform.tfvars.example` template. It includes
-network settings, full image references, and obvious password placeholders. The
-placeholders are examples, not usable credentials.
-
-Before using an environment, create its ignored local configuration:
-
-```bash
-cp environments/staging/terraform.tfvars.example environments/staging/terraform.tfvars
-cp environments/production/terraform.tfvars.example environments/production/terraform.tfvars
-```
-
-Edit each new `terraform.tfvars` and replace all three password placeholders. Keep
-different passwords for staging and production. Terraform automatically loads the
-file from the selected environment directory. The real files match `*.tfvars` in
-`.gitignore`, while the `*.tfvars.example` templates remain committed.
+Each environment commits a `terraform.tfvars` containing only non-secret network
+settings and immutable application image references. Terraform automatically loads
+this file from the selected environment directory. Passwords must never be placed in
+these committed files. For local plans, supply them through `TF_VAR_*` environment
+variables; the GitLab pipeline receives them from protected variables managed by
+Ansible Vault.
 
 The image settings are:
 
@@ -95,12 +86,9 @@ The image settings are:
 - `inventory_image`
 - `billing_image`
 
-They initially use the existing `helazzou/<service>:latest` references only to create
-a new service. Replace those bootstrap values with published tags or digests before
-the first deployment. After creation, each application pipeline deploys commit-SHA
-images and owns the service's running task-definition revision. Never replace password
-placeholders inside the committed example files. The GitLab pipeline receives complete
-configuration through protected file-type CI/CD variables.
+Use published commit-SHA tags or digests before the first deployment. After creation,
+each application pipeline deploys commit-SHA images and owns the service's running
+task-definition revision.
 
 Passwords are required and marked sensitive. Terraform stores them in SSM SecureString
 parameters ending in `/billing_db/password`, `/inventory_db/password`, and
@@ -151,14 +139,17 @@ infrastructure GitLab project:
 | `AWS_ACCESS_KEY_ID`     | Variable    | Protected and masked/hidden                  |
 | `AWS_SECRET_ACCESS_KEY` | Variable    | Protected and masked/hidden                  |
 | `AWS_SESSION_TOKEN`     | Variable    | Optional; protected and masked/hidden        |
-| `STAGING_TFVARS`        | File        | Protected; complete staging variable file    |
-| `PRODUCTION_TFVARS`     | File        | Protected; complete production variable file |
+| `STAGING_BILLING_DB_PASSWORD` | Variable | Protected and masked |
+| `STAGING_INVENTORY_DB_PASSWORD` | Variable | Protected and masked |
+| `STAGING_RABBITMQ_PASSWORD` | Variable | Protected and masked |
+| `PRODUCTION_BILLING_DB_PASSWORD` | Variable | Protected and masked |
+| `PRODUCTION_INVENTORY_DB_PASSWORD` | Variable | Protected and masked |
+| `PRODUCTION_RABBITMQ_PASSWORD` | Variable | Protected and masked |
 
 The public AWS region is defined as `eu-west-2` directly in `.gitlab-ci.yml`.
-Build each file variable from the matching `terraform.tfvars.example`, replace all
-password placeholders, and use published immutable application image tags or digests.
-Use different passwords for the two environments. File variables are temporary files
-inside their jobs; their contents are not committed or printed by the pipeline.
+The six password variables are populated from encrypted Ansible Vault values by the
+`gitlab_projects` role. Use different passwords for every service and environment.
+The plan jobs map them to Terraform's `TF_VAR_*` inputs without printing them.
 
 Plan jobs publish the binary plan and a readable `*-plan.txt` under the job's
 **Artifacts** section. Artifacts are restricted to Developer access or higher and
@@ -203,10 +194,13 @@ the requested revision—not a rolled-back revision—is the completed primary d
 
 ## Plan and deploy one environment
 
-After creating and completing staging's local `terraform.tfvars`, initialize its
-backend and confirm the workspace:
+The committed staging `terraform.tfvars` supplies non-secret values. Export the
+three staging secrets locally, then initialize the backend and confirm the workspace:
 
 ```bash
+export TF_VAR_billing_db_password='replace-with-staging-billing-password'
+export TF_VAR_inventory_db_password='replace-with-staging-inventory-password'
+export TF_VAR_rabbitmq_password='replace-with-staging-rabbitmq-password'
 terraform -chdir=environments/staging init -input=false -lockfile=readonly
 terraform -chdir=environments/staging workspace show
 terraform -chdir=environments/staging plan -input=false -out=deploy.tfplan
@@ -220,8 +214,8 @@ terraform -chdir=environments/staging apply deploy.tfplan
 terraform -chdir=environments/staging output
 ```
 
-After staging is verified, create and complete production's own local
-`terraform.tfvars`, then run:
+After staging is verified, replace those exported values with the three production
+passwords, then run:
 
 ```bash
 terraform -chdir=environments/production init -input=false -lockfile=readonly
@@ -288,8 +282,8 @@ and runtime verification are separate from local configuration validation.
 
 ## Destroy one environment
 
-Make sure the selected environment's local `terraform.tfvars` exists and initialize
-its backend first. To remove staging, review a destroy plan and then apply that exact plan:
+Export the selected environment's three `TF_VAR_*` passwords and initialize its
+backend first. To remove staging, review a destroy plan and then apply that exact plan:
 
 ```bash
 terraform -chdir=environments/staging plan -destroy -input=false -out=destroy.tfplan
@@ -297,7 +291,7 @@ terraform -chdir=environments/staging show destroy.tfplan
 terraform -chdir=environments/staging apply destroy.tfplan
 ```
 
-For production, use `environments/production` in all three commands with its local
-variable file present. This deletes the selected environment's resources and may delete its data.
+For production, use `environments/production` in all three commands with its three
+production password variables exported. This deletes the selected environment's resources and may delete its data.
 It does not target the other environment or the shared S3 bucket. Local state files,
 variable overrides, Terraform caches, and saved plans are ignored by Git.
