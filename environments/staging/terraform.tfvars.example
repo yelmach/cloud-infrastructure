@@ -6,9 +6,9 @@ public_subnet_cidrs  = ["10.0.10.0/24", "10.0.11.0/24"]
 private_subnet_cidrs = ["10.0.20.0/24", "10.0.21.0/24"]
 azs                  = ["eu-west-2a", "eu-west-2b"]
 
-api_gateway_image = "yelmach/api-gateway-app:latest"
-inventory_image   = "yelmach/inventory-app:latest"
-billing_image     = "yelmach/billing-app:latest"
+api_gateway_image = "helazzou/api-gateway-app:latest"
+inventory_image   = "helazzou/inventory-app:latest"
+billing_image     = "helazzou/billing-app:latest"
 
 billing_db_password   = "password"
 inventory_db_password = "password"

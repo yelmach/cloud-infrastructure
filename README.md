@@ -18,15 +18,15 @@ Both environments use the same AWS account, `eu-west-2`, and availability zones
 containers, RabbitMQ, load balancer, API Gateway, Cognito pool, logs, and secrets.
 The architecture and capacity settings remain the same in both deployments.
 
-| Setting | Staging | Production |
-| --- | --- | --- |
-| Resource prefix | `code-keeper-staging` | `code-keeper-production` |
-| State key | `code-keeper/staging/terraform.tfstate` | `code-keeper/production/terraform.tfstate` |
-| VPC | `10.0.0.0/16` | `10.1.0.0/16` |
-| Public subnets | `10.0.10.0/24`, `10.0.11.0/24` | `10.1.10.0/24`, `10.1.11.0/24` |
-| Private subnets | `10.0.20.0/24`, `10.0.21.0/24` | `10.1.20.0/24`, `10.1.21.0/24` |
-| Private DNS | `code-keeper-staging.local` | `code-keeper-production.local` |
-| Secret prefix | `/code-keeper/staging` | `/code-keeper/production` |
+| Setting         | Staging                                 | Production                                 |
+| --------------- | --------------------------------------- | ------------------------------------------ |
+| Resource prefix | `code-keeper-staging`                   | `code-keeper-production`                   |
+| State key       | `code-keeper/staging/terraform.tfstate` | `code-keeper/production/terraform.tfstate` |
+| VPC             | `10.0.0.0/16`                           | `10.1.0.0/16`                              |
+| Public subnets  | `10.0.10.0/24`, `10.0.11.0/24`          | `10.1.10.0/24`, `10.1.11.0/24`             |
+| Private subnets | `10.0.20.0/24`, `10.0.21.0/24`          | `10.1.20.0/24`, `10.1.21.0/24`             |
+| Private DNS     | `code-keeper-staging.local`             | `code-keeper-production.local`             |
+| Secret prefix   | `/code-keeper/staging`                  | `/code-keeper/production`                  |
 
 Environment names are fixed in each root module. Use only the `default` Terraform
 workspace; directory selection determines the environment. The two deployments
@@ -95,7 +95,7 @@ The image settings are:
 - `inventory_image`
 - `billing_image`
 
-They initially use the existing `yelmach/<service>:latest` references only to create
+They initially use the existing `helazzou/<service>:latest` references only to create
 a new service. Replace those bootstrap values with published tags or digests before
 the first deployment. After creation, each application pipeline deploys commit-SHA
 images and owns the service's running task-definition revision. Never replace password
@@ -146,13 +146,13 @@ pipeline; it never creates a replacement plan during apply.
 Configure the following variables under **Settings > CI/CD > Variables** in the
 infrastructure GitLab project:
 
-| Variable | GitLab type | Required settings |
-| --- | --- | --- |
-| `AWS_ACCESS_KEY_ID` | Variable | Protected and masked/hidden |
-| `AWS_SECRET_ACCESS_KEY` | Variable | Protected and masked/hidden |
-| `AWS_SESSION_TOKEN` | Variable | Optional; protected and masked/hidden |
-| `STAGING_TFVARS` | File | Protected; complete staging variable file |
-| `PRODUCTION_TFVARS` | File | Protected; complete production variable file |
+| Variable                | GitLab type | Required settings                            |
+| ----------------------- | ----------- | -------------------------------------------- |
+| `AWS_ACCESS_KEY_ID`     | Variable    | Protected and masked/hidden                  |
+| `AWS_SECRET_ACCESS_KEY` | Variable    | Protected and masked/hidden                  |
+| `AWS_SESSION_TOKEN`     | Variable    | Optional; protected and masked/hidden        |
+| `STAGING_TFVARS`        | File        | Protected; complete staging variable file    |
+| `PRODUCTION_TFVARS`     | File        | Protected; complete production variable file |
 
 The public AWS region is defined as `eu-west-2` directly in `.gitlab-ci.yml`.
 Build each file variable from the matching `terraform.tfvars.example`, replace all
